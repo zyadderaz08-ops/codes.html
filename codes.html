@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"></head><body style="margin:0">
+<title>أكواد تفعيل الكاشير</title>
+<meta name="claude:search" content="صفحة بتطلع أكواد تفعيل لتطبيق الكاشير. بتكتب الباسورد وكود الجهاز وتختار مدة الاشتراك وتنسخ الكود.">
+<style>
+:root{--bg:#f7f2e6;--card:#fffdf7;--fg:#1c170c;--gold:#b5831f;--on:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e0e0e;--card:#1a1a1a;--fg:#f4ead2;--gold:#e0b44a;--on:#111;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e0e0e;--card:#1a1a1a;--fg:#f4ead2;--gold:#e0b44a;--on:#111;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+main{direction:rtl;max-width:420px;margin:auto;padding-block:20px;padding-left:16px;padding-right:16px;display:flex;flex-direction:column;gap:12px;text-align:center}
+h1{font-size:22px;color:var(--gold);margin:0}
+input,textarea,button{font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--gold);background:var(--card);color:var(--fg);width:100%;box-sizing:border-box}
+button.g{background:var(--gold);color:var(--on);font-weight:700}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#msg{min-height:1.5em;margin:0}
+</style>
+<main>
+<h1>أكواد تفعيل الكاشير</h1>
+<input id="pw" type="password" placeholder="باسورد صفحة الأكواد" autocapitalize="off" autocomplete="current-password" dir="ltr">
+<input id="dev" placeholder="كود جهاز المطعم" autocapitalize="characters" autocomplete="off" dir="ltr">
+<div class="row"><button data-d="30">شهر</button><button data-d="91">3 شهور</button><button data-d="365">سنة</button><button data-d="0">مدى الحياة</button></div>
+<p id="msg" aria-live="polite">اكتب البيانات واختار المدة</p>
+<textarea id="out" rows="5" readonly dir="ltr" placeholder="كود التفعيل هيظهر هنا"></textarea>
+<button class="g" id="copy">نسخ الكود</button>
+</main>
+<script>
+const $=i=>document.getElementById(i),u=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let key=null,used='';
+async function unlock(pw){
+ if(key&&used===pw)return key;
+ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+ const k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:u('pl4izUKa9s/nhiJ8ljRiKQ=='),iterations:600000},base,{name:'AES-GCM',length:256},false,['decrypt']);
+ const der=await crypto.subtle.decrypt({name:'AES-GCM',iv:u('dMTWpoYV3G/+8iEu')},k,u('KPE/3ELYPknTu3kMptDm77KAcFMKoLd/mS4gfRp8o0KbNZ2mbUJL6hGL3fm9ZN2F9KlMv5U17vp+aujFBNNnS29lWN8n9WWOC/ac+ids8iUvXDys6WFH6XhCkIHiIz+LBlXg8N9EfGtKfnbg4k1YWoDCoRUWDjGMTndL/5Jroz+3LUfXAuD7gLXSTglhC8NzTJw1HnGvY/w/8Q=='));
+ key=await crypto.subtle.importKey('pkcs8',der,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);used=pw;return key;
+}
+// Android expects a DER signature; WebCrypto returns r||s
+function toDer(s){const int=a=>{let i=0;while(i<a.length-1&&!a[i])i++;a=[...a.slice(i)];if(a[0]&128)a.unshift(0);return[2,a.length,...a]};
+ const b=[...int(s.slice(0,32)),...int(s.slice(32))];return new Uint8Array([48,b.length,...b])}
+async function make(days){
+ $('out').value='';
+ const id=$('dev').value.replace(/\s/g,'').toUpperCase(),pw=$('pw').value.trim().toLowerCase();
+ if(!pw||!id)return $('msg').textContent='اكتب الباسورد وكود الجهاز';
+ $('msg').textContent='لحظة...';
+ let k;try{k=await unlock(pw)}catch(e){return $('msg').textContent='الباسورد غلط'}
+ const t=new Date();t.setDate(t.getDate()+days);
+ const d=days?t.getFullYear()+String(t.getMonth()+1).padStart(2,'0')+String(t.getDate()).padStart(2,'0'):'99991231';
+ const sig=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},k,new TextEncoder().encode(id+'|'+d)));
+ $('out').value=d+'.'+btoa(String.fromCharCode(...toDer(sig))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ $('msg').textContent=days?'صالح لحد '+d.slice(6)+'/'+d.slice(4,6)+'/'+d.slice(0,4):'صالح مدى الحياة';
+}
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>make(+b.dataset.d));
+$('copy').onclick=()=>{const o=$('out');if(!o.value)return;const no=()=>{o.focus();o.select();$('msg').textContent='الكود متحدد، انسخه من القايمة'};
+ navigator.clipboard?navigator.clipboard.writeText(o.value).then(()=>$('msg').textContent='اتنسخ',no):no()};
+</script>
+</body></html>
